@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#312e81"/>
+      <stop offset="1" stop-color="#0f172a"/>
+    </linearGradient>
+  </defs>
+  <rect id="tile" width="64" height="64" rx="15" fill="url(#bg)"/>
+  <g id="art">
+    <circle cx="32" cy="32" r="19" fill="none" stroke="#fb7185" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="35.66 119.38" stroke-dashoffset="-4.85" transform="rotate(-90 32 32)"/>
+    <circle cx="32" cy="32" r="19" fill="none" stroke="#fbbf24" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="18.95 119.38" stroke-dashoffset="-50.21" transform="rotate(-90 32 32)"/>
+    <circle cx="32" cy="32" r="19" fill="none" stroke="#2dd4bf" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="16.56 119.38" stroke-dashoffset="-78.87" transform="rotate(-90 32 32)"/>
+    <circle cx="32" cy="32" r="19" fill="none" stroke="#a78bfa" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="9.40 119.38" stroke-dashoffset="-105.13" transform="rotate(-90 32 32)"/>
+    <circle cx="32" cy="32" r="12.5" fill="#ffffff"/>
+    <path d="M26.5 25.5h11M26.5 30h11M29 25.5h2.2a4.3 4.3 0 0 1 0 8.6H28l7 7.4" fill="none" stroke="#312e81" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

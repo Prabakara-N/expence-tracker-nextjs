@@ -1,36 +1,47 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Expense Tracker (Next.js)
 
-## Getting Started
+A mobile-first expense tracker where every user has their own private data. You can install it to your home screen.
 
-First, run the development server:
+- **No sign-up needed.** Each visitor gets a private guest account automatically. Adding an email with a **6-digit code** (no password) keeps the data and syncs it across devices.
+- **Instant entries.** What you add appears immediately. A keyword guess shows right away, and AI refines the category in the background (✨).
+- **AI on the server.** `app/api/categorize` uses OpenAI first, with Gemini as the fallback. Each user gets a daily limit, and the keys never reach the browser.
+- **Insights by Week, Month, 3M, 6M or 1Y**, with a spending trend bar chart, a category donut, and tap-to-filter.
+- **Works offline.** Changes are queued on the device and synced later. Deleting an entry offers Undo.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+**Stack:** Next.js 16 (App Router, Cache Components) · React 19 · Tailwind v4 · shadcn/ui (Drawer, Chart, Sonner, Input OTP) · Aceternity UI (Background Gradient) · React Bits (CountUp, ShinyText) · Supabase (Auth + Postgres with row-level security).
+
+## Setup
+
+### 1. Supabase (free)
+1. Create a project. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql).
+2. Go to **Authentication → Sign In / Providers**. Turn on **Allow anonymous sign-ins**, and keep **Email** enabled.
+3. Go to **Authentication → Emails → Templates** and add a code line to both the **Magic Link** and **Change Email Address** templates:
+   `Your code is {{ .Token }}`
+4. Go to **Authentication → Emails → SMTP**. The built-in sender allows only a few emails per hour. Before real users, connect a provider such as Resend.
+
+### 2. Environment
+Copy `.env.example` to `.env.local` and fill in:
+- `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`. These are safe in the browser.
+- `OPENAI_API_KEY` and/or `GEMINI_API_KEY`. These are server only, so never prefix them with `NEXT_PUBLIC_`.
+
+Without the Supabase values, the app runs in device-only mode with keyword categories.
+
+### 3. Scripts
+- `pnpm dev`: development server.
+- `pnpm build && pnpm start`: production build and server.
+- `pnpm test` / `pnpm coverage`: Vitest unit tests.
+- `pnpm lint`: ESLint.
+
+### 4. Deploy
+Import the repo into Vercel and add the variables from `.env.example`. Open the URL on your phone and choose **Add to Home Screen**.
+
+## Project layout
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+app/                     layout, page, manifest, icon.svg, api/categorize/route.ts
+components/expense/      app UI (header, charts, drawers, list)
+components/ui/           shadcn + Aceternity components
+components/CountUp.tsx   React Bits (patched for Indian digit grouping)
+hooks/                   use-auth (guest/email session), use-transactions (offline outbox + sync + AI)
+lib/                     domain logic (dates, stats, categories, outbox), supabase/, server/
+supabase/schema.sql      tables, RLS policies, AI usage counter
+```

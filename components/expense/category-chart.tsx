@@ -9,6 +9,9 @@ import type { CategoryTotal } from "@/lib/stats";
 import type { TxType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
+/** Whole numbers read faster; tiny slices still show they exist. */
+const formatPercent = (p: number): string => (p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`);
+
 interface Props {
   type: TxType;
   items: CategoryTotal[];
@@ -57,7 +60,10 @@ export function CategoryChart({ type, items, selected, onTypeChange, onSelect }:
                           <span>
                             {item.payload.icon} {item.payload.label}
                           </span>
-                          <span className="font-mono font-semibold tabular-nums">{formatMoney(Number(value))}</span>
+                          <span className="font-mono font-semibold tabular-nums">
+                            {formatMoney(Number(value))}
+                            <span className="ml-1.5 text-muted-foreground">{formatPercent(item.payload.percent)}</span>
+                          </span>
                         </div>
                       )}
                     />
@@ -88,7 +94,7 @@ export function CategoryChart({ type, items, selected, onTypeChange, onSelect }:
                             {formatCompact(active ? active.amount : total)}
                           </tspan>
                           <tspan x={cx} y={cy + 16} className="fill-muted-foreground text-xs">
-                            {active ? active.label : `${items.length} categories`}
+                            {active ? `${active.label} · ${formatPercent(active.percent)}` : `${items.length} categories`}
                           </tspan>
                         </text>
                       );
@@ -119,7 +125,15 @@ export function CategoryChart({ type, items, selected, onTypeChange, onSelect }:
                     <span className="flex min-w-0 flex-1 flex-col gap-1">
                       <span className="flex justify-between gap-2 text-sm">
                         <span className="truncate font-medium">{c.label}</span>
-                        <span className="font-semibold tabular-nums">{formatMoney(c.amount)}</span>
+                        <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+                          <span className="font-semibold">{formatMoney(c.amount)}</span>
+                          <span
+                            className="w-10 rounded-md px-1 py-0.5 text-center text-xs font-semibold"
+                            style={{ background: `${c.color}22`, color: c.color }}
+                          >
+                            {formatPercent(c.percent)}
+                          </span>
+                        </span>
                       </span>
                       <span className="h-1.5 overflow-hidden rounded-full bg-muted">
                         <span
@@ -128,7 +142,7 @@ export function CategoryChart({ type, items, selected, onTypeChange, onSelect }:
                         />
                       </span>
                       <span className="text-[11px] text-muted-foreground">
-                        {c.count} {c.count === 1 ? "entry" : "entries"} · {c.percent.toFixed(1)}%
+                        {c.count} {c.count === 1 ? "entry" : "entries"}
                       </span>
                     </span>
                   </button>

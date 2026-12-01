@@ -62,7 +62,7 @@ function BootScreen({ error, onRetry }: { error?: string; onRetry?: () => void }
 
 function Dashboard() {
   const auth = useAuth();
-  const [period, setPeriod] = useState<PeriodId>("month");
+  const [period, setPeriod] = useState<PeriodId>("week");
   const [offset, setOffset] = useState(0);
   const [breakdownType, setBreakdownType] = useState<TxType>("expense");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);

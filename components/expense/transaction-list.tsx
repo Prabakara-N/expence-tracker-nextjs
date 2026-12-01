@@ -78,22 +78,24 @@ export function TransactionList({ transactions, filterLabel, onClearFilter, onSe
         {groups.length === 0 ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Nothing here yet. Tap + to add one.</p>
         ) : (
-          groups.map((g) => {
-            const spent = g.items.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
-            return (
-              <div key={g.date} className="mt-2 first:mt-0">
-                <div className="flex justify-between px-1.5 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
-                  <span>{formatDayHeading(g.date)}</span>
-                  {spent > 0 && <span className="tabular-nums">{formatMoney(spent)}</span>}
+          <div className="-mr-2 max-h-[60vh] overflow-y-auto overscroll-contain pr-2 [scrollbar-width:thin]">
+            {groups.map((g) => {
+              const spent = g.items.filter((t) => t.type === "expense").reduce((s, t) => s + t.amount, 0);
+              return (
+                <div key={g.date} className="mt-2 first:mt-0">
+                  <div className="sticky top-0 z-10 flex justify-between bg-card px-1.5 py-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
+                    <span>{formatDayHeading(g.date)}</span>
+                    {spent > 0 && <span className="tabular-nums">{formatMoney(spent)}</span>}
+                  </div>
+                  <ul>
+                    {g.items.map((tx) => (
+                      <Row key={tx.id} tx={tx} onSelect={onSelect} />
+                    ))}
+                  </ul>
                 </div>
-                <ul>
-                  {g.items.map((tx) => (
-                    <Row key={tx.id} tx={tx} onSelect={onSelect} />
-                  ))}
-                </ul>
-              </div>
-            );
-          })
+              );
+            })}
+          </div>
         )}
       </CardContent>
     </Card>

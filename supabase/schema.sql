@@ -19,6 +19,10 @@ create index if not exists expenses_user_date_idx on public.expenses (user_id, d
 
 alter table public.expenses enable row level security;
 
+-- New projects don't expose tables to the Data API automatically; grant explicitly.
+-- Only "authenticated" (which includes anonymous sign-ins); "anon" stays locked out.
+grant select, insert, update, delete on public.expenses to authenticated;
+
 -- Anonymous users also have the "authenticated" role, so these cover both.
 drop policy if exists "expenses: read own" on public.expenses;
 create policy "expenses: read own" on public.expenses

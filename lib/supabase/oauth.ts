@@ -62,7 +62,15 @@ const sb = () => {
   return client;
 };
 
-const redirectTo = () => `${window.location.origin}/`;
+/**
+ * Where Google sends the user back after sign-in. NEXT_PUBLIC_SITE_URL pins it
+ * (e.g. the production domain); otherwise it's the site the user is on.
+ * Either way the URL must be listed in Supabase → Authentication → URL Configuration.
+ */
+const redirectTo = (): string => {
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  return `${(site || window.location.origin).replace(/\/+$/, "")}/`;
+};
 
 export const signInWithGoogle = async (from: string | null) => {
   savePending(from, "signin");

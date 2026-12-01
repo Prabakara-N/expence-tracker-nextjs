@@ -35,6 +35,10 @@ Without the Supabase values, the app runs in device-only mode with keyword categ
 ### 4. Deploy
 Import the repo into Vercel and add the variables from `.env.example`. Open the URL on your phone and choose **Add to Home Screen**.
 
+Then in Supabase, go to **Authentication → URL Configuration**. Without this, Google sign-in on Vercel sends you back to `localhost`:
+- **Site URL**: your production URL, e.g. `https://your-app.vercel.app`.
+- **Redirect URLs**: add `https://your-app.vercel.app/**` and `http://localhost:3000/**`. For preview deployments, also add `https://*-<your-vercel-team>.vercel.app/**`.
+
 ## Project layout
 ```
 app/                     layout, page, manifest, icon.svg, api/categorize/route.ts

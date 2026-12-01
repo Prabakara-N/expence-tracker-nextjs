@@ -48,6 +48,17 @@ describe("Google", () => {
     expect(a.signInWithOAuth).not.toHaveBeenCalled();
   });
 
+  it("returns to NEXT_PUBLIC_SITE_URL when set", async () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://expenses.example.com/");
+    a.linkIdentity.mockResolvedValue({ error: null });
+    await continueWithGoogle("guest", true);
+    expect(a.linkIdentity).toHaveBeenCalledWith({
+      provider: "google",
+      options: { redirectTo: "https://expenses.example.com/" },
+    });
+    vi.unstubAllEnvs();
+  });
+
   it("falls back to sign-in when linking is unavailable", async () => {
     a.linkIdentity.mockResolvedValue({ error: { message: "Manual linking is disabled" } });
     a.signInWithOAuth.mockResolvedValue({ error: null });

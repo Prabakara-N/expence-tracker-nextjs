@@ -1,5 +1,6 @@
 import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "./client";
+import { redirectTo } from "./oauth";
 
 export type CodeMode = "link" | "signin";
 
@@ -51,11 +52,14 @@ const alreadyRegistered = (error: { code?: string; message?: string } | null) =>
 export const sendEmailCode = async (email: string, isAnonymous: boolean): Promise<CodeMode> => {
   const clean = email.trim().toLowerCase();
   if (isAnonymous) {
-    const { error } = await sb().auth.updateUser({ email: clean });
+    const { error } = await sb().auth.updateUser({ email: clean }, { emailRedirectTo: redirectTo() });
     if (!error) return "link";
     if (!alreadyRegistered(error)) throw error;
   }
-  const { error } = await sb().auth.signInWithOtp({ email: clean, options: { shouldCreateUser: true } });
+  const { error } = await sb().auth.signInWithOtp({
+    email: clean,
+    options: { shouldCreateUser: true, emailRedirectTo: redirectTo() },
+  });
   if (error) throw error;
   return "signin";
 };

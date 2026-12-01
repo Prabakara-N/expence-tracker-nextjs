@@ -187,6 +187,7 @@ function Dashboard() {
       <AppHeader
         sync={sync}
         initial={auth.email && !auth.isAnonymous ? auth.email[0].toUpperCase() : ""}
+        avatarUrl={auth.avatarUrl}
         onRetry={retrySync}
         onOpenAccount={() => setSheet("account")}
       />

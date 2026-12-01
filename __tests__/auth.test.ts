@@ -50,13 +50,20 @@ describe("email code", () => {
   it("guest links email to the same account", async () => {
     a.updateUser.mockResolvedValue({ error: null });
     await expect(sendEmailCode(" Me@X.com ", true)).resolves.toBe("link");
-    expect(a.updateUser).toHaveBeenCalledWith({ email: "me@x.com" });
+    expect(a.updateUser).toHaveBeenCalledWith(
+      { email: "me@x.com" },
+      { emailRedirectTo: "http://localhost:3000/" }
+    );
   });
 
   it("existing account → sign in instead", async () => {
     a.updateUser.mockResolvedValue({ error: { code: "email_exists", message: "exists" } });
     a.signInWithOtp.mockResolvedValue({ error: null });
     await expect(sendEmailCode("me@x.com", true)).resolves.toBe("signin");
+    expect(a.signInWithOtp).toHaveBeenCalledWith({
+      email: "me@x.com",
+      options: { shouldCreateUser: true, emailRedirectTo: "http://localhost:3000/" },
+    });
     a.updateUser.mockResolvedValue({ error: new Error("rate limited") });
     await expect(sendEmailCode("me@x.com", true)).rejects.toThrow("rate limited");
   });

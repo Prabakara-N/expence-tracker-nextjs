@@ -63,11 +63,11 @@ const sb = () => {
 };
 
 /**
- * Where Google sends the user back after sign-in. NEXT_PUBLIC_SITE_URL pins it
+ * Where Google sign-in and email links send the user back. NEXT_PUBLIC_SITE_URL pins it
  * (e.g. the production domain); otherwise it's the site the user is on.
  * Either way the URL must be listed in Supabase → Authentication → URL Configuration.
  */
-const redirectTo = (): string => {
+export const redirectTo = (): string => {
   const site = process.env.NEXT_PUBLIC_SITE_URL?.trim();
   return `${(site || window.location.origin).replace(/\/+$/, "")}/`;
 };

@@ -4,7 +4,7 @@ import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { Loader2, LogOut, Mail } from "lucide-react";
 import { useState } from "react";
 import SocialLinks from "@/components/expense/social-links";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -207,6 +207,7 @@ export function AccountDrawer({ open, onOpenChange, auth, onSendCode, onVerify, 
       <>
         <div className="flex items-center gap-3 rounded-2xl bg-muted p-3.5">
           <Avatar className="size-11">
+            {auth.avatarUrl && <AvatarImage src={auth.avatarUrl} alt="" referrerPolicy="no-referrer" />}
             <AvatarFallback className="bg-primary text-lg font-semibold text-primary-foreground">
               {auth.email[0]?.toUpperCase()}
             </AvatarFallback>

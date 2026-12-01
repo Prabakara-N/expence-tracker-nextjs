@@ -45,7 +45,18 @@ it("starts a guest session, then follows sign-in and sign-out", async () => {
   await expect(result.current.getToken()).resolves.toBe("g");
 
   act(() => state.cb!("SIGNED_IN", member));
-  expect(result.current).toMatchObject({ userId: "user-2", isAnonymous: false, email: "me@x.com" });
+  expect(result.current).toMatchObject({ userId: "user-2", isAnonymous: false, email: "me@x.com", avatarUrl: "" });
+
+  const google = {
+    access_token: "o",
+    user: { ...member.user, user_metadata: { avatar_url: "https://lh3.googleusercontent.com/a/pic" } },
+  };
+  act(() => state.cb!("SIGNED_IN", google));
+  expect(result.current.avatarUrl).toBe("https://lh3.googleusercontent.com/a/pic");
+
+  const unsafe = { access_token: "x", user: { ...member.user, user_metadata: { picture: "javascript:alert(1)" } } };
+  act(() => state.cb!("SIGNED_IN", unsafe));
+  expect(result.current.avatarUrl).toBe("");
 
   ensureSession.mockResolvedValue(guest);
   act(() => state.cb!("SIGNED_OUT", null));

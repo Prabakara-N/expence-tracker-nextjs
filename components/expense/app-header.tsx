@@ -2,6 +2,7 @@
 
 import { CloudOff, RefreshCw, User } from "lucide-react";
 import Image from "next/image";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { SyncStatus } from "@/lib/types";
@@ -18,11 +19,13 @@ const SYNC: Record<SyncStatus, { label: string; dot: string }> = {
 interface Props {
   sync: SyncStatus;
   initial: string;
+  /** Google profile photo; the initial (or a person icon) shows when empty or it fails to load. */
+  avatarUrl: string;
   onRetry: () => void;
   onOpenAccount: () => void;
 }
 
-export function AppHeader({ sync, initial, onRetry, onOpenAccount }: Props) {
+export function AppHeader({ sync, initial, avatarUrl, onRetry, onOpenAccount }: Props) {
   const s = SYNC[sync];
   const needsRetry = sync === "error" || sync === "offline";
   return (
@@ -50,11 +53,21 @@ export function AppHeader({ sync, initial, onRetry, onOpenAccount }: Props) {
         <Button
           variant="outline"
           size="icon-lg"
-          className="rounded-full font-semibold text-primary"
+          className={cn("rounded-full font-semibold text-primary", avatarUrl && "overflow-hidden p-0")}
           onClick={onOpenAccount}
           aria-label="Account"
         >
-          {initial || <User />}
+          {avatarUrl ? (
+            <Avatar className="size-full after:hidden">
+              {/* Google's image host rejects requests that carry a referrer. */}
+              <AvatarImage src={avatarUrl} alt="" referrerPolicy="no-referrer" />
+              <AvatarFallback className="bg-transparent font-semibold text-primary">
+                {initial || <User />}
+              </AvatarFallback>
+            </Avatar>
+          ) : (
+            initial || <User />
+          )}
         </Button>
       </div>
     </header>

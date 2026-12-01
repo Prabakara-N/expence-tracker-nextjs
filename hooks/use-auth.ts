@@ -15,9 +15,17 @@ export interface AuthState {
   userId: string | null;
   isAnonymous: boolean;
   email: string;
+  /** Profile photo from Google sign-in; empty for email/guest users. */
+  avatarUrl: string;
   retry: () => void;
   getToken: () => Promise<string | null>;
 }
+
+/** Google puts the photo in avatar_url (or picture). Only https URLs are trusted. */
+const getAvatarUrl = (metadata: Record<string, unknown> | undefined): string => {
+  const raw = metadata?.avatar_url ?? metadata?.picture;
+  return typeof raw === "string" && raw.startsWith("https://") ? raw : "";
+};
 
 /**
  * Every visitor gets a user id without a login screen:
@@ -88,6 +96,7 @@ export const useAuth = (): AuthState => {
     userId: cloud ? (user?.id ?? null) : status === "local" ? LOCAL_USER_ID : null,
     isAnonymous: Boolean(user?.is_anonymous),
     email: user?.email ?? "",
+    avatarUrl: user?.is_anonymous ? "" : getAvatarUrl(user?.user_metadata),
     retry,
     getToken,
   };

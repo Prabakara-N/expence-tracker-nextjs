@@ -19,9 +19,8 @@ import { useTransactions } from "@/hooks/use-transactions";
 import { getCategory } from "@/lib/categories";
 import { getPeriodRange } from "@/lib/date";
 import { filterByRange, getCategoryBreakdown, getTotals, getTrend } from "@/lib/stats";
-import { type CodeMode, sendEmailCode, signOut, verifyEmailCode } from "@/lib/supabase/auth";
+import { type EmailMode, sendEmailLink, signOut } from "@/lib/supabase/auth";
 import {
-  clearPending,
   continueAfterRedirectError,
   continueWithGoogle,
   resolvePending,
@@ -90,7 +89,7 @@ function Dashboard() {
       .catch((e: Error) => toast.error(`Google sign-in failed: ${e.message}`));
   }, [auth.cloud]);
 
-  // Signing in to a different, existing account (email code or Google) switches
+  // Signing in to a different, existing account (email link or Google) switches
   // users; bring this device's guest entries along so nothing is lost.
   useEffect(() => {
     if (!auth.userId || !auth.cloud) return;
@@ -146,15 +145,12 @@ function Dashboard() {
     }
   };
 
-  const handleVerify = async (email: string, code: string, mode: CodeMode) => {
+  // The link is opened later (often in a new tab), so remember what this sign-in means
+  // for the guest entries on this device; resolvePending finishes it after the redirect.
+  const handleSendLink = async (email: string): Promise<EmailMode> => {
+    const mode = await sendEmailLink(email, auth.isAnonymous);
     savePending(auth.userId, mode);
-    try {
-      await verifyEmailCode(email, code, mode);
-    } catch (err) {
-      clearPending();
-      throw err;
-    }
-    setSheet(null);
+    return mode;
   };
 
   const handleGoogle = async () => {
@@ -244,8 +240,7 @@ function Dashboard() {
         open={sheet === "account"}
         onOpenChange={(o) => !o && closeSheet()}
         auth={auth}
-        onSendCode={(email) => sendEmailCode(email, auth.isAnonymous)}
-        onVerify={handleVerify}
+        onSendLink={handleSendLink}
         onGoogle={handleGoogle}
         onSignOut={handleSignOut}
       />

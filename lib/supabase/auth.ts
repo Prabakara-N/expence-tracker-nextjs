@@ -2,7 +2,7 @@ import type { Session } from "@supabase/supabase-js";
 import { getSupabase } from "./client";
 import { redirectTo } from "./oauth";
 
-export type CodeMode = "link" | "signin";
+export type EmailMode = "link" | "signin";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export const isValidEmail = (email: string) => EMAIL.test(email.trim());
@@ -45,11 +45,11 @@ const alreadyRegistered = (error: { code?: string; message?: string } | null) =>
   error?.code === "email_exists" || /already (been )?registered/i.test(error?.message ?? "");
 
 /**
- * Sends a 6-digit code.
+ * Emails a one-click sign-in link.
  *  - Guest → links the email to this account (same id, data kept): "link".
  *  - Email already has an account → sign in to it instead: "signin".
  */
-export const sendEmailCode = async (email: string, isAnonymous: boolean): Promise<CodeMode> => {
+export const sendEmailLink = async (email: string, isAnonymous: boolean): Promise<EmailMode> => {
   const clean = email.trim().toLowerCase();
   if (isAnonymous) {
     const { error } = await sb().auth.updateUser({ email: clean }, { emailRedirectTo: redirectTo() });
@@ -62,16 +62,6 @@ export const sendEmailCode = async (email: string, isAnonymous: boolean): Promis
   });
   if (error) throw error;
   return "signin";
-};
-
-export const verifyEmailCode = async (email: string, code: string, mode: CodeMode) => {
-  const { data, error } = await sb().auth.verifyOtp({
-    email: email.trim().toLowerCase(),
-    token: code.trim(),
-    type: mode === "link" ? "email_change" : "email",
-  });
-  if (error) throw error;
-  return data.session;
 };
 
 export const signOut = async () => {

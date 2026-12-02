@@ -5,12 +5,11 @@ const a = vi.hoisted(() => ({
   signInAnonymously: vi.fn(),
   updateUser: vi.fn(),
   signInWithOtp: vi.fn(),
-  verifyOtp: vi.fn(),
   signOut: vi.fn(),
 }));
 vi.mock("@/lib/supabase/client", () => ({ getSupabase: () => ({ auth: a }), isCloudConfigured: () => true }));
 
-import { ensureSession, isValidEmail, sendEmailCode, signOut, verifyEmailCode } from "@/lib/supabase/auth";
+import { ensureSession, isValidEmail, sendEmailLink, signOut } from "@/lib/supabase/auth";
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -46,10 +45,10 @@ describe("ensureSession", () => {
   });
 });
 
-describe("email code", () => {
+describe("email link", () => {
   it("guest links email to the same account", async () => {
     a.updateUser.mockResolvedValue({ error: null });
-    await expect(sendEmailCode(" Me@X.com ", true)).resolves.toBe("link");
+    await expect(sendEmailLink(" Me@X.com ", true)).resolves.toBe("link");
     expect(a.updateUser).toHaveBeenCalledWith(
       { email: "me@x.com" },
       { emailRedirectTo: "http://localhost:3000/" }
@@ -59,21 +58,16 @@ describe("email code", () => {
   it("existing account → sign in instead", async () => {
     a.updateUser.mockResolvedValue({ error: { code: "email_exists", message: "exists" } });
     a.signInWithOtp.mockResolvedValue({ error: null });
-    await expect(sendEmailCode("me@x.com", true)).resolves.toBe("signin");
+    await expect(sendEmailLink("me@x.com", true)).resolves.toBe("signin");
     expect(a.signInWithOtp).toHaveBeenCalledWith({
       email: "me@x.com",
       options: { shouldCreateUser: true, emailRedirectTo: "http://localhost:3000/" },
     });
     a.updateUser.mockResolvedValue({ error: new Error("rate limited") });
-    await expect(sendEmailCode("me@x.com", true)).rejects.toThrow("rate limited");
+    await expect(sendEmailLink("me@x.com", true)).rejects.toThrow("rate limited");
   });
 
-  it("verifies with the right OTP type and signs out", async () => {
-    a.verifyOtp.mockResolvedValue({ data: { session: {} }, error: null });
-    await verifyEmailCode("me@x.com", " 123456 ", "link");
-    expect(a.verifyOtp).toHaveBeenLastCalledWith({ email: "me@x.com", token: "123456", type: "email_change" });
-    await verifyEmailCode("me@x.com", "123456", "signin");
-    expect(a.verifyOtp).toHaveBeenLastCalledWith({ email: "me@x.com", token: "123456", type: "email" });
+  it("signs out", async () => {
     a.signOut.mockResolvedValue({ error: null });
     await expect(signOut()).resolves.toBeUndefined();
   });

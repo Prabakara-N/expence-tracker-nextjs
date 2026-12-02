@@ -1,7 +1,6 @@
 "use client";
 
-import { REGEXP_ONLY_DIGITS } from "input-otp";
-import { Loader2, LogOut, Mail } from "lucide-react";
+import { Loader2, LogOut, Mail, MailCheck } from "lucide-react";
 import { useState } from "react";
 import SocialLinks from "@/components/expense/social-links";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -14,24 +13,19 @@ import {
   DrawerTitle,
 } from "@/components/ui/drawer";
 import { Input } from "@/components/ui/input";
-import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { Label } from "@/components/ui/label";
 import type { AuthState } from "@/hooks/use-auth";
-import { type CodeMode, isValidEmail } from "@/lib/supabase/auth";
+import { type EmailMode, isValidEmail } from "@/lib/supabase/auth";
 
-const CODE_LENGTH = 6;
 const message = (err: unknown, fallback: string) => (err instanceof Error && err.message) || fallback;
 
-interface CodeProps {
-  onSendCode: (email: string) => Promise<CodeMode>;
-  onVerify: (email: string, code: string, mode: CodeMode) => Promise<void>;
+interface EmailProps {
+  onSendLink: (email: string) => Promise<EmailMode>;
 }
 
-function EmailCodeForm({ onSendCode, onVerify }: CodeProps) {
-  const [step, setStep] = useState<"email" | "code">("email");
+function EmailLinkForm({ onSendLink }: EmailProps) {
+  const [sentTo, setSentTo] = useState<{ email: string; mode: EmailMode } | null>(null);
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
-  const [mode, setMode] = useState<CodeMode>("link");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -41,69 +35,49 @@ function EmailCodeForm({ onSendCode, onVerify }: CodeProps) {
     setBusy(true);
     setError("");
     try {
-      setMode(await onSendCode(email));
-      setCode("");
-      setStep("code");
+      const mode = await onSendLink(email);
+      setSentTo({ email: email.trim().toLowerCase(), mode });
     } catch (err) {
-      setError(message(err, "Couldn't send the code"));
+      setError(message(err, "Couldn't send the link"));
     } finally {
       setBusy(false);
     }
   };
 
-  const verify = async (value = code) => {
-    if (value.length !== CODE_LENGTH) return setError("Enter the 6-digit code");
-    setBusy(true);
-    setError("");
-    try {
-      await onVerify(email, value, mode);
-    } catch (err) {
-      setError(message(err, "That code didn't work"));
-      setBusy(false);
-    }
-  };
-
-  if (step === "code") {
+  if (sentTo) {
     return (
-      <form
-        className="flex flex-col items-center gap-4"
-        onSubmit={(e) => {
-          e.preventDefault();
-          void verify();
-        }}
-      >
-        <p className="text-center text-sm text-muted-foreground">
-          Enter the code we sent to <span className="font-medium text-foreground">{email}</span>.
-          {mode === "signin" && " This email already has an account — entries on this device will be added to it."}
+      <div className="flex flex-col items-center gap-3 rounded-2xl border p-5 text-center" role="status">
+        <span className="grid size-12 place-items-center rounded-full bg-primary/15 text-primary">
+          <MailCheck className="size-6" />
+        </span>
+        <p className="font-semibold">Check your email</p>
+        <p className="text-sm text-muted-foreground">
+          We sent a sign-in link to <span className="font-medium text-foreground">{sentTo.email}</span>. Tap{" "}
+          <span className="font-medium text-foreground">Sign in</span> in that email to finish.
         </p>
-        <InputOTP
-          maxLength={CODE_LENGTH}
-          pattern={REGEXP_ONLY_DIGITS}
-          value={code}
-          onChange={setCode}
-          onComplete={(v: string) => void verify(v)}
-          autoFocus
-          aria-label="Code"
-        >
-          <InputOTPGroup>
-            {Array.from({ length: CODE_LENGTH }, (_, i) => (
-              <InputOTPSlot key={i} index={i} className="size-12 text-lg" />
-            ))}
-          </InputOTPGroup>
-        </InputOTP>
+        <p className="text-xs text-muted-foreground">
+          Open it in this browser on this device. The link works for 1 hour. Can&apos;t find it? Check spam.
+          {sentTo.mode === "signin" && " This email already has an account, so entries on this device will be added to it."}
+        </p>
         {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
-        <Button type="submit" size="lg" className="h-12 w-full" disabled={busy}>
-          {busy && <Loader2 className="animate-spin" />} Verify
-        </Button>
         <div className="flex w-full justify-between">
-          <Button type="button" variant="link" className="px-0" onClick={() => setStep("email")} disabled={busy}>
-            Change email
+          <Button
+            type="button"
+            variant="link"
+            className="px-0"
+            onClick={() => {
+              setSentTo(null);
+              setError("");
+            }}
+            disabled={busy}
+          >
+            Use a different email
           </Button>
           <Button type="button" variant="link" className="px-0" onClick={() => void send()} disabled={busy}>
-            Resend code
+            {busy && <Loader2 className="animate-spin" />} Resend link
           </Button>
         </div>
-      </form>
+      </div>
     );
   }
 
@@ -125,7 +99,7 @@ function EmailCodeForm({ onSendCode, onVerify }: CodeProps) {
       </div>
       {error && <p role="alert" className="text-sm font-medium text-destructive">{error}</p>}
       <Button type="submit" size="lg" className="h-12" disabled={busy}>
-        {busy ? <Loader2 className="animate-spin" /> : <Mail />} Send code
+        {busy ? <Loader2 className="animate-spin" /> : <Mail />} Email me a sign-in link
       </Button>
     </form>
   );
@@ -159,7 +133,7 @@ function GoogleButton({ onGoogle }: { onGoogle: () => Promise<void> }) {
   );
 }
 
-interface Props extends CodeProps {
+interface Props extends EmailProps {
   onGoogle: () => Promise<void>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -167,7 +141,7 @@ interface Props extends CodeProps {
   onSignOut: () => void;
 }
 
-export function AccountDrawer({ open, onOpenChange, auth, onSendCode, onVerify, onGoogle, onSignOut }: Props) {
+export function AccountDrawer({ open, onOpenChange, auth, onSendLink, onGoogle, onSignOut }: Props) {
   const guest = auth.isAnonymous || !auth.email;
   let body: React.ReactNode;
 
@@ -196,10 +170,10 @@ export function AccountDrawer({ open, onOpenChange, auth, onSendCode, onVerify, 
         <GoogleButton onGoogle={onGoogle} />
         <div className="flex items-center gap-3 text-xs text-muted-foreground">
           <span className="h-px flex-1 bg-border" />
-          or use a 6-digit email code
+          or sign in with an email link
           <span className="h-px flex-1 bg-border" />
         </div>
-        {open && <EmailCodeForm onSendCode={onSendCode} onVerify={onVerify} />}
+        {open && <EmailLinkForm onSendLink={onSendLink} />}
       </>
     );
   } else {

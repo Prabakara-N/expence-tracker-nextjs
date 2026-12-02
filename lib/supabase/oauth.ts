@@ -8,7 +8,8 @@ import { getSupabase } from "./client";
  *  - "signin": guest → a different, existing account (guest entries get imported).
  */
 const KEY = "et.pending-auth";
-const MAX_AGE_MS = 10 * 60_000;
+// Email sign-in links stay valid for an hour (Supabase default), so the intent must too.
+const MAX_AGE_MS = 60 * 60_000;
 
 export interface PendingAuth {
   from: string | null;

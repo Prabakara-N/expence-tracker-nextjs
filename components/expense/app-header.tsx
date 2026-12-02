@@ -38,8 +38,9 @@ export function AppHeader({ sync, initial, avatarUrl, onRetry, onOpenAccount }: 
         <button
           type="button"
           onClick={needsRetry ? onRetry : onOpenAccount}
-          className="flex h-8 items-center gap-1.5 rounded-full border bg-card px-3 text-xs font-medium text-muted-foreground shadow-xs"
+          className="flex size-8 items-center justify-center gap-1.5 rounded-full border bg-card text-xs font-medium text-muted-foreground shadow-xs sm:w-auto sm:px-3"
           aria-label={`Sync status: ${s.label}`}
+          title={s.label}
         >
           {sync === "offline" ? (
             <CloudOff className="size-3.5" />
@@ -48,7 +49,8 @@ export function AppHeader({ sync, initial, avatarUrl, onRetry, onOpenAccount }: 
           ) : (
             <span className={cn("size-2 rounded-full", s.dot)} />
           )}
-          {s.label}
+          {/* Phones: the dot/icon alone; the word appears from the sm breakpoint up. */}
+          <span className="hidden sm:inline">{s.label}</span>
         </button>
         <Button
           variant="outline"

@@ -33,8 +33,13 @@ describe("resolvePending", () => {
     expect(resolvePending("member", false)).toBeNull();
   });
 
+  it("survives the wait for an email link (up to an hour)", () => {
+    localStorage.setItem("et.pending-auth", JSON.stringify({ from: "g", mode: "signin", at: Date.now() - 50 * 60_000 }));
+    expect(resolvePending("member", false)).toEqual({ kind: "import", from: "g" });
+  });
+
   it("ignores stale intents", () => {
-    localStorage.setItem("et.pending-auth", JSON.stringify({ from: "g", mode: "signin", at: Date.now() - 11 * 60_000 }));
+    localStorage.setItem("et.pending-auth", JSON.stringify({ from: "g", mode: "signin", at: Date.now() - 61 * 60_000 }));
     expect(resolvePending("member", false)).toBeNull();
   });
 });

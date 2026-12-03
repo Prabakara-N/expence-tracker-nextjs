@@ -1,7 +1,7 @@
 "use client";
 
 import { Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Drawer,
@@ -14,8 +14,9 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { categoriesFor } from "@/lib/categories";
+import { categoriesFor, getCategory } from "@/lib/categories";
 import { todayISO } from "@/lib/date";
+import { matchSuggestions, type TitleSuggestion } from "@/lib/suggestions";
 import { validateInput } from "@/lib/transactions";
 import type { Transaction, TransactionInput, TxType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -41,13 +42,24 @@ const fromTx = (tx: Transaction): FormState => ({
 
 interface FormProps {
   editing: Transaction | null;
+  /** Titles the user has entered at least twice (see lib/suggestions). */
+  suggestions: TitleSuggestion[];
   onSave: (input: TransactionInput) => void;
   onDelete: (tx: Transaction) => void;
 }
 
-function TransactionForm({ editing, onSave, onDelete }: FormProps) {
+function TransactionForm({ editing, suggestions, onSave, onDelete }: FormProps) {
   const [form, setForm] = useState<FormState>(() => (editing ? fromTx(editing) : blank()));
   const [error, setError] = useState("");
+
+  // Only for new entries: when editing, the title is already decided.
+  const matches = useMemo(
+    () => (editing ? [] : matchSuggestions(suggestions, form.title, form.type)),
+    [editing, suggestions, form.title, form.type]
+  );
+
+  // Reuse last time's category too, so a repeat entry needs no AI call.
+  const pick = (s: TitleSuggestion) => setForm((f) => ({ ...f, title: s.title, category: s.category || f.category }));
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
     setForm((f) => ({ ...f, [key]: value, ...(key === "type" ? { category: "" } : {}) }));
@@ -113,6 +125,21 @@ function TransactionForm({ editing, onSave, onDelete }: FormProps) {
           value={form.title}
           onChange={(e) => set("title", e.target.value)}
         />
+        {matches.length > 0 && (
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pt-0.5" aria-label="Suggestions">
+            {matches.map((s) => (
+              <button
+                key={s.title}
+                type="button"
+                onClick={() => pick(s)}
+                className="h-8 shrink-0 rounded-full border border-dashed bg-card px-3 text-sm whitespace-nowrap text-foreground transition-colors active:bg-muted"
+              >
+                {s.category && <span className="mr-1">{getCategory(s.category).icon}</span>}
+                {s.title}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid gap-1.5">
@@ -177,7 +204,7 @@ interface Props extends FormProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function TransactionDrawer({ open, onOpenChange, editing, onSave, onDelete }: Props) {
+export function TransactionDrawer({ open, onOpenChange, editing, suggestions, onSave, onDelete }: Props) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
       <DrawerContent className="mx-auto max-h-[94dvh] max-w-xl">
@@ -186,7 +213,15 @@ export function TransactionDrawer({ open, onOpenChange, editing, onSave, onDelet
           <DrawerDescription className="sr-only">Add or edit an income or expense</DrawerDescription>
         </DrawerHeader>
         {/* Remount per open so the form resets cleanly. */}
-        {open && <TransactionForm key={editing?.id ?? "new"} editing={editing} onSave={onSave} onDelete={onDelete} />}
+        {open && (
+          <TransactionForm
+            key={editing?.id ?? "new"}
+            editing={editing}
+            suggestions={suggestions}
+            onSave={onSave}
+            onDelete={onDelete}
+          />
+        )}
       </DrawerContent>
     </Drawer>
   );

@@ -19,6 +19,7 @@ import { useTransactions } from "@/hooks/use-transactions";
 import { getCategory } from "@/lib/categories";
 import { getPeriodRange } from "@/lib/date";
 import { filterByRange, getCategoryBreakdown, getTotals, getTrend } from "@/lib/stats";
+import { buildTitleSuggestions } from "@/lib/suggestions";
 import { type EmailMode, sendEmailLink, signOut } from "@/lib/supabase/auth";
 import {
   continueAfterRedirectError,
@@ -122,6 +123,9 @@ function Dashboard() {
     () => (categoryFilter ? inPeriod.filter((t) => t.category === categoryFilter) : inPeriod),
     [inPeriod, categoryFilter]
   );
+
+  // From all entries, not just this period, so habits from earlier months still help.
+  const titleSuggestions = useMemo(() => buildTitleSuggestions(transactions), [transactions]);
 
   const editing = sheet && typeof sheet === "object" ? sheet : null;
   const closeSheet = () => setSheet(null);
@@ -233,6 +237,7 @@ function Dashboard() {
         open={sheet === "add" || Boolean(editing)}
         onOpenChange={(o) => !o && closeSheet()}
         editing={editing}
+        suggestions={titleSuggestions}
         onSave={handleSave}
         onDelete={handleDelete}
       />

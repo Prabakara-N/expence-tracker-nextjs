@@ -15,7 +15,7 @@ import type { Transaction } from "@/lib/types";
 
 const tx = (i: number): Transaction => ({
   id: `id${i}`, title: "t", amount: 1, type: "expense", date: "2026-11-01", category: "other",
-  categorySource: "keyword", categoryStatus: "done", createdAt: 0, updatedAt: 0,
+  categorySource: "keyword", categoryStatus: "done", createdAt: 0, updatedAt: 0, spaceId: null,
 });
 const row = (i: number) => toRow(tx(i));
 

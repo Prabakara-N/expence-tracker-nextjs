@@ -1,5 +1,6 @@
 import { guessCategory, isValidCategory } from "./categories";
 import { CACHE_PREFIX, MAX_AMOUNT, MAX_TITLE_LENGTH } from "./constants";
+import { clearSpacesCache } from "./spaces";
 import { readJSON, removeKey, writeJSON } from "./storage";
 import type { OutboxOp, Transaction, TransactionInput } from "./types";
 
@@ -21,7 +22,7 @@ export const validateInput = ({ title, amount, date }: Partial<TransactionInput>
  * shows instantly and AI refines it in the background ("pending").
  */
 export const buildTransaction = (
-  { title, amount, type, date, category }: TransactionInput,
+  { title, amount, type, date, category, spaceId = null }: TransactionInput,
   base: Partial<Pick<Transaction, "id" | "createdAt">> = {}
 ): Transaction => {
   const cleanTitle = title.trim();
@@ -38,6 +39,7 @@ export const buildTransaction = (
     category: manual ? category! : guessCategory(cleanTitle, type),
     categorySource: manual ? "manual" : "keyword",
     categoryStatus: manual ? "done" : "pending",
+    spaceId: spaceId || null,
   };
 };
 
@@ -53,8 +55,11 @@ const isTransaction = (t: unknown): t is Transaction => {
   );
 };
 
+/** Valid entries only; entries saved before spaces existed become Personal. */
 export const sanitizeList = (list: unknown): Transaction[] =>
-  Array.isArray(list) ? list.filter(isTransaction) : [];
+  Array.isArray(list)
+    ? list.filter(isTransaction).map((t) => ({ ...t, spaceId: t.spaceId ?? null }))
+    : [];
 
 const cacheKey = (userId: string) => `${CACHE_PREFIX}${userId}`;
 
@@ -70,4 +75,8 @@ export const loadUserCache = (userId: string): { transactions: Transaction[]; ou
 export const saveUserCache = (userId: string, transactions: Transaction[], outbox: OutboxOp[]) =>
   writeJSON(cacheKey(userId), { transactions, outbox });
 
-export const clearUserCache = (userId: string) => removeKey(cacheKey(userId));
+/** Forgets everything this device keeps for the user (entries and spaces). */
+export const clearUserCache = (userId: string) => {
+  removeKey(cacheKey(userId));
+  clearSpacesCache(userId);
+};

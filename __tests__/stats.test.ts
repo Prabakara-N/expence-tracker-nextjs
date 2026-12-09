@@ -6,7 +6,7 @@ import type { Transaction } from "@/lib/types";
 let n = 0;
 const tx = (o: Partial<Transaction>): Transaction => ({
   id: `t${n++}`, title: "x", amount: 0, type: "expense", date: "2026-11-01", category: "other",
-  categorySource: "ai", categoryStatus: "done", createdAt: 0, updatedAt: 0, ...o,
+  categorySource: "ai", categoryStatus: "done", createdAt: 0, updatedAt: 0, spaceId: null, ...o,
 });
 const LIST = [
   tx({ amount: 300, category: "food", date: "2026-11-02" }),

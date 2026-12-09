@@ -16,9 +16,18 @@ interface Props {
   filterLabel: string | null;
   onClearFilter: () => void;
   onSelect: (tx: Transaction) => void;
+  /** Extra detail per entry, e.g. its space or who paid. */
+  detail?: (tx: Transaction) => string | null;
 }
 
-function Row({ tx, onSelect }: { tx: Transaction; onSelect: (tx: Transaction) => void }) {
+interface RowProps {
+  tx: Transaction;
+  onSelect: (tx: Transaction) => void;
+  detail?: (tx: Transaction) => string | null;
+}
+
+function Row({ tx, onSelect, detail }: RowProps) {
+  const extra = detail?.(tx);
   const cat = getCategory(tx.category);
   const pending = tx.categoryStatus === "pending";
   return (
@@ -45,6 +54,7 @@ function Row({ tx, onSelect }: { tx: Transaction; onSelect: (tx: Transaction) =>
               <>
                 {cat.label}
                 {tx.categorySource === "ai" && <span className="ml-1 text-primary/70">✨</span>}
+                {extra && <span> · {extra}</span>}
               </>
             )}
           </span>
@@ -58,7 +68,7 @@ function Row({ tx, onSelect }: { tx: Transaction; onSelect: (tx: Transaction) =>
   );
 }
 
-export function TransactionList({ transactions, filterLabel, onClearFilter, onSelect }: Props) {
+export function TransactionList({ transactions, filterLabel, onClearFilter, onSelect, detail }: Props) {
   const groups = groupByDate(transactions);
   return (
     <Card className="gap-2">
@@ -89,7 +99,7 @@ export function TransactionList({ transactions, filterLabel, onClearFilter, onSe
                   </div>
                   <ul>
                     {g.items.map((tx) => (
-                      <Row key={tx.id} tx={tx} onSelect={onSelect} />
+                      <Row key={tx.id} tx={tx} onSelect={onSelect} detail={detail} />
                     ))}
                   </ul>
                 </div>

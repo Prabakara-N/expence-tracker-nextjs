@@ -42,3 +42,27 @@ it("maps to DB rows and back (user_id comes from auth.uid())", () => {
   expect(row).not.toHaveProperty("user_id");
   expect(fromRow({ ...row, amount: "12.50" })).toEqual(t);
 });
+
+describe("spaces on transactions", () => {
+  const base = { title: "Fuel", amount: 500, type: "expense" as const, date: "2026-12-01" };
+
+  it("defaults to Personal", () => {
+    expect(buildTransaction(base).spaceId).toBeNull();
+    expect(buildTransaction({ ...base, spaceId: "s1" }).spaceId).toBe("s1");
+    expect(buildTransaction({ ...base, spaceId: "" }).spaceId).toBeNull();
+  });
+
+  it("old cached entries (no spaceId) load as Personal", () => {
+    const t = buildTransaction(base);
+    const old: Partial<typeof t> = { ...t };
+    delete old.spaceId;
+    expect(sanitizeList([old])).toEqual([{ ...old, spaceId: null }]);
+  });
+
+  it("maps space_id to rows and back", () => {
+    const t = buildTransaction({ ...base, spaceId: "s1" });
+    expect(toRow(t)).toMatchObject({ space_id: "s1" });
+    expect(fromRow(toRow(t))).toEqual(t);
+    expect(fromRow({ ...toRow(t), space_id: undefined as never }).spaceId).toBeNull();
+  });
+});

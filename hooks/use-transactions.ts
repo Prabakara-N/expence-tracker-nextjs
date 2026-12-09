@@ -325,11 +325,30 @@ export const useTransactions = ({ userId, cloud, getToken, onError }: Options) =
     [commit, record]
   );
 
-  /** Adds entries from another (guest) account with fresh ids. */
+  /** Deletes every entry of a space (when the space itself is deleted). Returns how many. */
+  const removeSpaceTransactions = useCallback(
+    (spaceId: string) => {
+      const doomed = latestRef.current.filter((t) => t.spaceId === spaceId);
+      if (!doomed.length) return 0;
+      commit(latestRef.current.filter((t) => t.spaceId !== spaceId));
+      doomed.forEach((t) => record({ kind: "delete", id: t.id }));
+      return doomed.length;
+    },
+    [commit, record]
+  );
+
+  /**
+   * Adds entries from another (guest) account with fresh ids.
+   * spaceIds maps the guest's space ids to the imported copies; entries of an
+   * unknown space land in Personal so nothing goes missing.
+   */
   const importTransactions = useCallback(
-    (list: Transaction[]) => {
+    (list: Transaction[], spaceIds: ReadonlyMap<string, string> = new Map()) => {
       const now = Date.now();
-      const copies = list.map((t) => ({ ...t, id: crypto.randomUUID(), updatedAt: now }));
+      const copies = list.map((t) => {
+        const spaceId = (t.spaceId && spaceIds.get(t.spaceId)) || null;
+        return { ...t, id: crypto.randomUUID(), updatedAt: now, spaceId };
+      });
       commit([...copies, ...latestRef.current]);
       copies.forEach((tx) => record({ kind: "upsert", tx }));
       return copies.length;
@@ -351,6 +370,7 @@ export const useTransactions = ({ userId, cloud, getToken, onError }: Options) =
     updateTransaction,
     removeTransaction,
     restoreTransaction,
+    removeSpaceTransactions,
     importTransactions,
     retrySync,
   };

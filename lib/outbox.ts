@@ -9,7 +9,7 @@ export const enqueue = (outbox: OutboxOp[], op: NewOutboxOp, seq: number): Outbo
 ];
 
 /** Removes ops that were sent, unless they were replaced meanwhile. */
-export const acknowledge = (outbox: OutboxOp[], sent: OutboxOp[]): OutboxOp[] => {
+export const acknowledge = <Op extends { seq: number }>(outbox: Op[], sent: Op[]): Op[] => {
   const sentSeqs = new Set(sent.map((o) => o.seq));
   return outbox.filter((o) => !sentSeqs.has(o.seq));
 };
@@ -24,4 +24,4 @@ export const applyOutbox = (rows: Transaction[], outbox: OutboxOp[]): Transactio
   return [...byId.values()];
 };
 
-export const nextSeq = (outbox: OutboxOp[]) => outbox.reduce((m, o) => Math.max(m, o.seq), 0) + 1;
+export const nextSeq = (outbox: { seq: number }[]) => outbox.reduce((m, o) => Math.max(m, o.seq), 0) + 1;

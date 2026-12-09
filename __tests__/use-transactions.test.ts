@@ -12,7 +12,7 @@ import * as repo from "@/lib/supabase/expenses-repo";
 const input = { title: "Swiggy", amount: 200, type: "expense" as const, date: "2026-11-30" };
 const row = (id: string): Transaction => ({
   id, title: id, amount: 10, type: "expense", date: "2026-11-01", category: "other",
-  categorySource: "keyword", categoryStatus: "done", createdAt: 1, updatedAt: 1,
+  categorySource: "keyword", categoryStatus: "done", createdAt: 1, updatedAt: 1, spaceId: null,
 });
 
 type Props = Parameters<typeof useTransactions>[0];
@@ -113,5 +113,35 @@ describe("cloud mode", () => {
     act(() => void result.current.importTransactions([row("guest")]));
     expect(result.current.transactions).toHaveLength(2);
     expect(result.current.transactions[0].id).not.toBe("guest");
+  });
+});
+
+describe("spaces", () => {
+  it("removeSpaceTransactions deletes only that space's entries", async () => {
+    const { result } = setup();
+    await waitFor(() => expect(result.current.sync).toBe("saved"));
+    act(() => {
+      result.current.addTransaction({ ...input, category: "food" });
+      result.current.addTransaction({ ...input, category: "food", spaceId: "trip" });
+      result.current.addTransaction({ ...input, category: "food", spaceId: "trip" });
+    });
+    let n = 0;
+    act(() => void (n = result.current.removeSpaceTransactions("trip")));
+    expect(n).toBe(2);
+    expect(result.current.transactions.map((t) => t.spaceId)).toEqual([null]);
+    await waitFor(() => expect(result.current.sync).toBe("saved"));
+    expect(vi.mocked(repo.deleteMany).mock.calls.flatMap((c) => c[0])).toHaveLength(2);
+  });
+
+  it("importTransactions moves guest entries into the new space ids", async () => {
+    const { result } = setup();
+    await waitFor(() => expect(result.current.sync).toBe("saved"));
+    const guest = [
+      { ...row("g1"), spaceId: "old" },
+      { ...row("g2"), spaceId: "lost" },
+      { ...row("g3"), spaceId: null },
+    ];
+    act(() => void result.current.importTransactions(guest, new Map([["old", "new"]])));
+    expect(result.current.transactions.map((t) => t.spaceId)).toEqual(["new", null, null]);
   });
 });

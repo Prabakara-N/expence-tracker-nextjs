@@ -15,6 +15,8 @@ export interface Transaction {
   categoryStatus: CategoryStatus;
   createdAt: number;
   updatedAt: number;
+  /** null = Personal; otherwise the Space it belongs to. */
+  spaceId: string | null;
 }
 
 export interface TransactionInput {
@@ -24,7 +26,37 @@ export interface TransactionInput {
   date: string;
   /** "" = let the app decide (keyword now, AI later). */
   category?: string;
+  spaceId?: string | null;
 }
+
+export type SpaceKind = "trip" | "family" | "friends" | "custom";
+
+/** A separate ledger (trip, family, friends…). Personal is implicit: spaceId = null. */
+export interface Space {
+  id: string;
+  name: string;
+  kind: SpaceKind;
+  emoji: string;
+  /** Trip only: the planned total budget. */
+  budget: number | null;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface SpaceInput {
+  name: string;
+  kind: SpaceKind;
+  emoji?: string;
+  budget?: number | string | null;
+}
+
+export type SpaceOutboxOp =
+  | { seq: number; kind: "upsert"; space: Space }
+  | { seq: number; kind: "delete"; id: string };
+
+export type NewSpaceOutboxOp =
+  | { kind: "upsert"; space: Space }
+  | { kind: "delete"; id: string };
 
 export interface Category {
   id: string;

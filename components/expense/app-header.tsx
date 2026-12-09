@@ -1,6 +1,6 @@
 "use client";
 
-import { CloudOff, RefreshCw, User } from "lucide-react";
+import { ChevronDown, CloudOff, RefreshCw, User } from "lucide-react";
 import Image from "next/image";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -21,18 +21,33 @@ interface Props {
   initial: string;
   /** Google profile photo; the initial (or a person icon) shows when empty or it fails to load. */
   avatarUrl: string;
+  /** The space being viewed, shown as the title; tapping it opens the space list. */
+  space: { emoji: string; name: string };
+  onOpenSpaces: () => void;
   onRetry: () => void;
   onOpenAccount: () => void;
 }
 
-export function AppHeader({ sync, initial, avatarUrl, onRetry, onOpenAccount }: Props) {
+export function AppHeader({ sync, initial, avatarUrl, space, onOpenSpaces, onRetry, onOpenAccount }: Props) {
   const s = SYNC[sync];
   const needsRetry = sync === "error" || sync === "offline";
   return (
     <header className="sticky top-0 z-20 -mx-4 mb-1 flex items-center justify-between bg-background/80 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)] pb-3 backdrop-blur-xl">
-      <div className="flex items-center gap-2.5">
-        <Image src="/favicon.svg" alt="" width={34} height={34} className="rounded-[10px]" unoptimized priority />
-        <h1 className="text-lg font-semibold tracking-tight">Expense Tracker</h1>
+      <div className="flex min-w-0 items-center gap-2.5">
+        <Image src="/favicon.svg" alt="" width={34} height={34} className="shrink-0 rounded-[10px]" unoptimized priority />
+        <h1 className="min-w-0">
+          <button
+            type="button"
+            onClick={onOpenSpaces}
+            className="flex items-center gap-1.5 rounded-lg px-1.5 py-1 text-left text-[15px] leading-tight font-semibold tracking-tight transition-colors active:bg-muted"
+            aria-label={`Space: ${space.name}. Switch space`}
+          >
+            <span aria-hidden>{space.emoji}</span>
+            {/* Wraps only between words (never mid-word); names are capped at 20 characters. */}
+            <span className="text-balance">{space.name}</span>
+            <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+          </button>
+        </h1>
       </div>
       <div className="flex items-center gap-2">
         <button

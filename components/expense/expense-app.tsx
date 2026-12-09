@@ -8,16 +8,31 @@ import { AccountDrawer } from "@/components/expense/account-drawer";
 import { AppHeader } from "@/components/expense/app-header";
 import { CategoryChart } from "@/components/expense/category-chart";
 import { PeriodPicker } from "@/components/expense/period-picker";
+import { SpaceBreakdown } from "@/components/expense/space-breakdown";
+import { SpaceFormDrawer } from "@/components/expense/space-form-drawer";
+import { SpacesDrawer, type SpaceView } from "@/components/expense/spaces-drawer";
 import { SummaryCard } from "@/components/expense/summary-card";
 import { TransactionDrawer } from "@/components/expense/transaction-drawer";
 import { TransactionList } from "@/components/expense/transaction-list";
 import { TrendChart } from "@/components/expense/trend-chart";
+import { TripBudgetCard } from "@/components/expense/trip-summary";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/hooks/use-auth";
+import { useSpaces } from "@/hooks/use-spaces";
 import { useTransactions } from "@/hooks/use-transactions";
 import { getCategory } from "@/lib/categories";
 import { getPeriodRange } from "@/lib/date";
+import {
+  ALL_SPACES,
+  combineSync,
+  filterBySpace,
+  getSpaceBreakdown,
+  loadActiveSpace,
+  loadSpacesCache,
+  PERSONAL,
+  saveActiveSpace,
+} from "@/lib/spaces";
 import { filterByRange, getCategoryBreakdown, getTotals, getTrend } from "@/lib/stats";
 import { buildTitleSuggestions } from "@/lib/suggestions";
 import { type EmailMode, sendEmailLink, signOut } from "@/lib/supabase/auth";
@@ -29,9 +44,13 @@ import {
   takeRedirectError,
 } from "@/lib/supabase/oauth";
 import { clearUserCache, loadUserCache } from "@/lib/transactions";
-import type { PeriodId, Transaction, TransactionInput, TxType } from "@/lib/types";
+import type { PeriodId, Space, SpaceInput, Transaction, TransactionInput, TxType } from "@/lib/types";
 
 type Sheet = null | "add" | "account" | Transaction;
+/** The space list, the new-space form, or the space being edited. */
+type SpaceSheet = null | "list" | "new" | Space;
+
+const ALL_VIEW = { emoji: "📊", name: "All spaces" };
 
 const noopSubscribe = () => () => {};
 /** true only in the browser — the app's data lives on the device, so render after hydration. */
@@ -67,6 +86,8 @@ function Dashboard() {
   const [breakdownType, setBreakdownType] = useState<TxType>("expense");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [spaceSheet, setSpaceSheet] = useState<SpaceSheet>(null);
+  const [picked, setPicked] = useState<{ userId: string | null; view: SpaceView } | null>(null);
 
   const onError = useCallback((msg: string) => toast.error(msg), []);
   const {
@@ -76,9 +97,34 @@ function Dashboard() {
     updateTransaction,
     removeTransaction,
     restoreTransaction,
+    removeSpaceTransactions,
     importTransactions,
     retrySync,
   } = useTransactions({ userId: auth.userId, cloud: auth.cloud, getToken: auth.getToken, onError });
+  const spacesState = useSpaces({ userId: auth.userId, cloud: auth.cloud, onError });
+  const { spaces, addSpace, updateSpace, removeSpace, importSpaces } = spacesState;
+  const syncStatus = combineSync(sync, spacesState.sync);
+  const retryAll = () => {
+    retrySync();
+    spacesState.retrySync();
+  };
+
+  // Which space is on screen: the user's pick, else what they last viewed on this device.
+  const storedView = useMemo(() => (auth.userId ? loadActiveSpace(auth.userId) : null), [auth.userId]);
+  const rawView = picked && picked.userId === auth.userId ? picked.view : storedView;
+  // A deleted (or not yet loaded) space falls back to Personal.
+  const view: SpaceView =
+    rawView === null || rawView === ALL_SPACES || spaces.some((x) => x.id === rawView) ? rawView : null;
+  const activeSpace = spaces.find((x) => x.id === view) ?? null;
+  const isTrip = activeSpace?.kind === "trip";
+  const isAll = view === ALL_SPACES;
+
+  const selectView = (next: SpaceView) => {
+    setPicked({ userId: auth.userId, view: next });
+    if (auth.userId) saveActiveSpace(auth.userId, next);
+    setCategoryFilter(null);
+    setSpaceSheet(null);
+  };
 
   // A failed Google redirect (cancelled, or the Google account already exists).
   useEffect(() => {
@@ -105,17 +151,46 @@ function Dashboard() {
       return;
     }
     const guestEntries = loadUserCache(result.from).transactions;
+    const guestSpaces = loadSpacesCache(result.from).spaces;
     clearUserCache(result.from);
+    const spaceIds = guestSpaces.length ? importSpaces(guestSpaces) : new Map<string, string>();
     if (guestEntries.length) {
-      const n = importTransactions(guestEntries);
+      const n = importTransactions(guestEntries, spaceIds);
       toast.success(`Signed in · added ${n} ${n === 1 ? "entry" : "entries"} from this device`);
     } else {
       toast.success("Signed in");
     }
-  }, [auth.userId, auth.isAnonymous, auth.cloud, importTransactions]);
+  }, [auth.userId, auth.isAnonymous, auth.cloud, importTransactions, importSpaces]);
 
   const range = useMemo(() => getPeriodRange(period, offset), [period, offset]);
-  const inPeriod = useMemo(() => filterByRange(transactions, range), [transactions, range]);
+  // Only once spaces are loaded, so entries don't flicker into Personal during startup.
+  const spacesReady = spacesState.sync === "saved" || spacesState.sync === "local";
+  const knownSpaceIds = useMemo(
+    () => (spacesReady ? new Set(spaces.map((x) => x.id)) : undefined),
+    [spacesReady, spaces]
+  );
+  const inView = useMemo(
+    () => (isAll ? transactions : filterBySpace(transactions, view, knownSpaceIds)),
+    [transactions, view, isAll, knownSpaceIds]
+  );
+  // A trip is looked at as a whole; other views by period.
+  const inPeriod = useMemo(() => (isTrip ? inView : filterByRange(inView, range)), [inView, range, isTrip]);
+  const spaceBreakdown = useMemo(() => (isAll ? getSpaceBreakdown(inPeriod, spaces) : []), [isAll, inPeriod, spaces]);
+  // All-time spending per space for the space list ("" = Personal).
+  const spentById = useMemo(() => {
+    const totals = new Map<string, number>();
+    transactions
+      .filter((t) => t.type === "expense")
+      .forEach((t) => totals.set(t.spaceId ?? "", (totals.get(t.spaceId ?? "") ?? 0) + t.amount));
+    return totals;
+  }, [transactions]);
+  const editingSpace = spaceSheet && typeof spaceSheet === "object" ? spaceSheet : null;
+  // In "All spaces", show which space each entry belongs to.
+  const detail = (tx: Transaction): string | null => {
+    if (!isAll) return null;
+    const s = spaces.find((x) => x.id === tx.spaceId);
+    return s ? `${s.emoji} ${s.name}` : null;
+  };
   const totals = useMemo(() => getTotals(inPeriod), [inPeriod]);
   const breakdown = useMemo(() => getCategoryBreakdown(inPeriod, breakdownType), [inPeriod, breakdownType]);
   const trend = useMemo(() => getTrend(inPeriod, range.buckets, "expense"), [inPeriod, range]);
@@ -139,6 +214,29 @@ function Dashboard() {
       toast.success(input.type === "expense" ? "Expense added" : "Income added");
     }
     setSheet(null);
+  };
+
+  const handleSaveSpace = (input: SpaceInput) => {
+    if (editingSpace) {
+      updateSpace(editingSpace.id, input);
+      setSpaceSheet(null);
+      toast.success("Space updated");
+    } else {
+      const created = addSpace(input);
+      selectView(created.id);
+      toast.success(`${created.emoji} ${created.name} created`);
+    }
+  };
+
+  const handleDeleteSpace = (space: Space) => {
+    const n = transactions.filter((t) => t.spaceId === space.id).length;
+    const what = n ? ` and its ${n} ${n === 1 ? "entry" : "entries"}` : "";
+    if (!window.confirm(`Delete "${space.name}"${what}? This can't be undone.`)) return;
+    removeSpaceTransactions(space.id);
+    removeSpace(space.id);
+    if (view === space.id) selectView(null);
+    setSpaceSheet(null);
+    toast(`${space.name} deleted`);
   };
 
   const handleDelete = (tx: Transaction) => {
@@ -185,28 +283,39 @@ function Dashboard() {
   return (
     <div className="mx-auto flex min-h-dvh max-w-xl flex-col gap-4 px-4 pb-[calc(env(safe-area-inset-bottom)+7rem)]">
       <AppHeader
-        sync={sync}
+        sync={syncStatus}
         initial={auth.email && !auth.isAnonymous ? auth.email[0].toUpperCase() : ""}
         avatarUrl={auth.avatarUrl}
-        onRetry={retrySync}
+        space={isAll ? ALL_VIEW : (activeSpace ?? PERSONAL)}
+        onOpenSpaces={() => setSpaceSheet("list")}
+        onRetry={retryAll}
         onOpenAccount={() => setSheet("account")}
       />
-      <PeriodPicker
-        period={period}
-        offset={offset}
-        label={range.label}
-        onPeriodChange={(p) => {
-          setPeriod(p);
-          setOffset(0);
-          setCategoryFilter(null);
-        }}
-        onOffsetChange={(o) => {
-          setOffset(Math.min(0, o));
-          setCategoryFilter(null);
-        }}
-      />
-      <SummaryCard totals={totals} count={inPeriod.length} />
-      <TrendChart points={trend} />
+      {!isTrip && (
+        <PeriodPicker
+          period={period}
+          offset={offset}
+          label={range.label}
+          onPeriodChange={(p) => {
+            setPeriod(p);
+            setOffset(0);
+            setCategoryFilter(null);
+          }}
+          onOffsetChange={(o) => {
+            setOffset(Math.min(0, o));
+            setCategoryFilter(null);
+          }}
+        />
+      )}
+      {activeSpace && isTrip ? (
+        <TripBudgetCard space={activeSpace} totals={totals} count={inPeriod.length} />
+      ) : (
+        <>
+          <SummaryCard totals={totals} count={inPeriod.length} />
+          {isAll && <SpaceBreakdown items={spaceBreakdown} onSelect={selectView} />}
+          <TrendChart points={trend} />
+        </>
+      )}
       <CategoryChart
         type={breakdownType}
         items={breakdown}
@@ -222,6 +331,7 @@ function Dashboard() {
         filterLabel={categoryFilter ? getCategory(categoryFilter).label : null}
         onClearFilter={() => setCategoryFilter(null)}
         onSelect={setSheet}
+        detail={detail}
       />
 
       <Button
@@ -238,8 +348,27 @@ function Dashboard() {
         onOpenChange={(o) => !o && closeSheet()}
         editing={editing}
         suggestions={titleSuggestions}
+        spaces={spaces}
+        defaultSpaceId={isAll ? null : view}
         onSave={handleSave}
         onDelete={handleDelete}
+      />
+      <SpacesDrawer
+        open={spaceSheet === "list"}
+        onOpenChange={(o) => !o && setSpaceSheet(null)}
+        spaces={spaces}
+        active={view}
+        spentById={spentById}
+        onPick={selectView}
+        onEdit={setSpaceSheet}
+        onCreate={() => setSpaceSheet("new")}
+      />
+      <SpaceFormDrawer
+        open={spaceSheet === "new" || Boolean(editingSpace)}
+        onOpenChange={(o) => !o && setSpaceSheet(null)}
+        editing={editingSpace}
+        onSave={handleSaveSpace}
+        onDelete={handleDeleteSpace}
       />
       <AccountDrawer
         open={sheet === "account"}

@@ -19,6 +19,7 @@ export interface ExpenseRow {
   category_status: Transaction["categoryStatus"];
   created_at: string;
   updated_at: string;
+  space_id: string | null;
 }
 
 export const toRow = (t: Transaction): ExpenseRow => ({
@@ -32,6 +33,7 @@ export const toRow = (t: Transaction): ExpenseRow => ({
   category_status: t.categoryStatus,
   created_at: new Date(t.createdAt).toISOString(),
   updated_at: new Date(t.updatedAt).toISOString(),
+  space_id: t.spaceId,
 });
 
 export const fromRow = (r: ExpenseRow): Transaction => ({
@@ -45,6 +47,7 @@ export const fromRow = (r: ExpenseRow): Transaction => ({
   categoryStatus: r.category_status,
   createdAt: Date.parse(r.created_at),
   updatedAt: Date.parse(r.updated_at),
+  spaceId: r.space_id ?? null,
 });
 
 const db = () => {

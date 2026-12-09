@@ -17,8 +17,9 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { categoriesFor, getCategory } from "@/lib/categories";
 import { todayISO } from "@/lib/date";
 import { matchSuggestions, type TitleSuggestion } from "@/lib/suggestions";
+import { PERSONAL } from "@/lib/spaces";
 import { validateInput } from "@/lib/transactions";
-import type { Transaction, TransactionInput, TxType } from "@/lib/types";
+import type { Space, Transaction, TransactionInput, TxType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 interface FormState {
@@ -27,11 +28,20 @@ interface FormState {
   title: string;
   date: string;
   category: string;
+  spaceId: string | null;
 }
 
-const blank = (): FormState => ({ type: "expense", amount: "", title: "", date: todayISO(), category: "" });
+const blank = (spaceId: string | null): FormState => ({
+  type: "expense",
+  amount: "",
+  title: "",
+  date: todayISO(),
+  category: "",
+  spaceId,
+});
 
 const fromTx = (tx: Transaction): FormState => ({
+  spaceId: tx.spaceId,
   type: tx.type,
   amount: String(tx.amount),
   title: tx.title,
@@ -44,12 +54,42 @@ interface FormProps {
   editing: Transaction | null;
   /** Titles the user has entered at least twice (see lib/suggestions). */
   suggestions: TitleSuggestion[];
+  /** All spaces, for the space picker (hidden when there are none). */
+  spaces: Space[];
+  /** Where a new entry goes: the space being viewed (null = Personal). */
+  defaultSpaceId: string | null;
   onSave: (input: TransactionInput) => void;
   onDelete: (tx: Transaction) => void;
 }
 
-function TransactionForm({ editing, suggestions, onSave, onDelete }: FormProps) {
-  const [form, setForm] = useState<FormState>(() => (editing ? fromTx(editing) : blank()));
+interface ChipProps {
+  selected: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}
+
+const Chip = ({ selected, onClick, children }: ChipProps) => (
+  <button
+    type="button"
+    onClick={onClick}
+    aria-pressed={selected}
+    className={cn(
+      "h-9 shrink-0 rounded-full border px-3.5 text-sm whitespace-nowrap transition-colors",
+      selected ? "border-primary bg-primary text-primary-foreground" : "bg-card text-foreground"
+    )}
+  >
+    {children}
+  </button>
+);
+
+function TransactionForm({ editing, suggestions, spaces, defaultSpaceId, onSave, onDelete }: FormProps) {
+  const [form, setForm] = useState<FormState>(() => {
+    const initial = editing ? fromTx(editing) : blank(defaultSpaceId);
+    // An entry whose space was deleted elsewhere is saved back into Personal.
+    return initial.spaceId && !spaces.some((x) => x.id === initial.spaceId)
+      ? { ...initial, spaceId: null }
+      : initial;
+  });
   const [error, setError] = useState("");
 
   // Only for new entries: when editing, the title is already decided.
@@ -62,7 +102,11 @@ function TransactionForm({ editing, suggestions, onSave, onDelete }: FormProps) 
   const pick = (s: TitleSuggestion) => setForm((f) => ({ ...f, title: s.title, category: s.category || f.category }));
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
-    setForm((f) => ({ ...f, [key]: value, ...(key === "type" ? { category: "" } : {}) }));
+    setForm((f) => ({
+      ...f,
+      [key]: value,
+      ...(key === "type" ? { category: "" } : {}),
+    }));
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -175,6 +219,22 @@ function TransactionForm({ editing, suggestions, onSave, onDelete }: FormProps) 
         </div>
       </div>
 
+      {spaces.length > 0 && (
+        <div className="grid gap-1.5">
+          <Label>Space</Label>
+          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+            <Chip selected={form.spaceId === null} onClick={() => set("spaceId", null)}>
+              {PERSONAL.emoji} {PERSONAL.name}
+            </Chip>
+            {spaces.map((x) => (
+              <Chip key={x.id} selected={form.spaceId === x.id} onClick={() => set("spaceId", x.id)}>
+                {x.emoji} {x.name}
+              </Chip>
+            ))}
+          </div>
+        </div>
+      )}
+
       {error && (
         <p role="alert" className="text-sm font-medium text-destructive">
           {error}
@@ -204,7 +264,16 @@ interface Props extends FormProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function TransactionDrawer({ open, onOpenChange, editing, suggestions, onSave, onDelete }: Props) {
+export function TransactionDrawer({
+  open,
+  onOpenChange,
+  editing,
+  suggestions,
+  spaces,
+  defaultSpaceId,
+  onSave,
+  onDelete,
+}: Props) {
   return (
     <Drawer open={open} onOpenChange={onOpenChange} repositionInputs={false}>
       <DrawerContent className="mx-auto max-h-[94dvh] max-w-xl">
@@ -218,6 +287,8 @@ export function TransactionDrawer({ open, onOpenChange, editing, suggestions, on
             key={editing?.id ?? "new"}
             editing={editing}
             suggestions={suggestions}
+            spaces={spaces}
+            defaultSpaceId={defaultSpaceId}
             onSave={onSave}
             onDelete={onDelete}
           />

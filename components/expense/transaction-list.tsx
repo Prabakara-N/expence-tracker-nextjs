@@ -1,13 +1,17 @@
 "use client";
 
-import { X } from "lucide-react";
+import { Search, X } from "lucide-react";
+import { useState } from "react";
 import ShinyText from "@/components/ShinyText";
+import { TransactionFilters } from "@/components/expense/transaction-filters";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { getCategory } from "@/lib/categories";
 import { formatDayHeading } from "@/lib/date";
 import { formatMoney } from "@/lib/format";
-import { groupByDate } from "@/lib/stats";
+import { EMPTY_FILTERS, type Filters, isFiltering } from "@/lib/search";
+import { getTotals, groupByDate } from "@/lib/stats";
 import type { Transaction } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -16,8 +20,10 @@ interface Props {
   filterLabel: string | null;
   onClearFilter: () => void;
   onSelect: (tx: Transaction) => void;
-  /** Extra detail per entry, e.g. its space or who paid. */
+  /** Extra detail per entry, e.g. its space. */
   detail?: (tx: Transaction) => string | null;
+  filters: Filters;
+  onFiltersChange: (filters: Filters) => void;
 }
 
 interface RowProps {
@@ -68,25 +74,62 @@ function Row({ tx, onSelect, detail }: RowProps) {
   );
 }
 
-export function TransactionList({ transactions, filterLabel, onClearFilter, onSelect, detail }: Props) {
+export function TransactionList({
+  transactions,
+  filterLabel,
+  onClearFilter,
+  onSelect,
+  detail,
+  filters,
+  onFiltersChange,
+}: Props) {
+  const [searchOpen, setSearchOpen] = useState(false);
   const groups = groupByDate(transactions);
+  const searching = isFiltering(filters);
+  const totals = searching ? getTotals(transactions) : null;
+
+  const toggleSearch = () => {
+    if (searchOpen) onFiltersChange(EMPTY_FILTERS);
+    setSearchOpen(!searchOpen);
+  };
+
   return (
     <Card className="gap-2">
       <CardHeader>
-        <CardTitle>Transactions</CardTitle>
-        {filterLabel && (
-          <CardAction>
+        <CardTitle>{searching ? "Results" : "Transactions"}</CardTitle>
+        {totals && (
+          <CardDescription className="tabular-nums">
+            {transactions.length} {transactions.length === 1 ? "entry" : "entries"}
+            {totals.expense > 0 && ` · ${formatMoney(totals.expense)} spent`}
+            {totals.income > 0 && ` · ${formatMoney(totals.income)} income`}
+          </CardDescription>
+        )}
+        <CardAction className="flex items-center gap-1.5">
+          {filterLabel && (
             <Badge asChild variant="secondary" className="h-7 gap-1 rounded-full px-3">
               <button type="button" onClick={onClearFilter}>
                 {filterLabel} <X className="size-3" />
               </button>
             </Badge>
-          </CardAction>
-        )}
+          )}
+          <Button
+            variant={searchOpen ? "secondary" : "ghost"}
+            size="icon"
+            className="size-8 rounded-full"
+            onClick={toggleSearch}
+            aria-label={searchOpen ? "Close search" : "Search entries"}
+            aria-expanded={searchOpen}
+          >
+            {searchOpen ? <X /> : <Search />}
+          </Button>
+        </CardAction>
       </CardHeader>
+      {searchOpen && <TransactionFilters filters={filters} onChange={onFiltersChange} />}
       <CardContent className="px-4">
         {groups.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">Nothing here yet. Tap + to add one.</p>
+          <p className="py-8 text-center text-sm text-muted-foreground">
+            {searching ? "No entries match your search." : "Nothing here yet. Tap + to add one."}
+          </p>
         ) : (
           <div className="-mr-2 max-h-[60vh] overflow-y-auto overscroll-contain pr-2 [scrollbar-width:thin]">
             {groups.map((g) => {

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 
 import { toast } from "sonner";
 import { AccountDrawer } from "@/components/expense/account-drawer";
 import { AppHeader } from "@/components/expense/app-header";
+import { InsightsDrawer } from "@/components/expense/insights-drawer";
 import { CategoryChart } from "@/components/expense/category-chart";
 import { PeriodPicker } from "@/components/expense/period-picker";
 import { SpaceBreakdown } from "@/components/expense/space-breakdown";
@@ -22,7 +23,10 @@ import { useAuth } from "@/hooks/use-auth";
 import { useSpaces } from "@/hooks/use-spaces";
 import { useTransactions } from "@/hooks/use-transactions";
 import { getCategory } from "@/lib/categories";
+import { buildSummaryInput } from "@/lib/ai-summary";
 import { getPeriodRange } from "@/lib/date";
+import { comparePeriods, describeComparison, previousLabel } from "@/lib/insights";
+import { EMPTY_FILTERS, type Filters, filterTransactions, isFiltering } from "@/lib/search";
 import {
   ALL_SPACES,
   combineSync,
@@ -46,7 +50,7 @@ import {
 import { clearUserCache, loadUserCache } from "@/lib/transactions";
 import type { PeriodId, Space, SpaceInput, Transaction, TransactionInput, TxType } from "@/lib/types";
 
-type Sheet = null | "add" | "account" | Transaction;
+type Sheet = null | "add" | "account" | "insights" | Transaction;
 /** The space list, the new-space form, or the space being edited. */
 type SpaceSheet = null | "list" | "new" | Space;
 
@@ -86,6 +90,7 @@ function Dashboard() {
   const [breakdownType, setBreakdownType] = useState<TxType>("expense");
   const [categoryFilter, setCategoryFilter] = useState<string | null>(null);
   const [sheet, setSheet] = useState<Sheet>(null);
+  const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS);
   const [spaceSheet, setSpaceSheet] = useState<SpaceSheet>(null);
   const [picked, setPicked] = useState<{ userId: string | null; view: SpaceView } | null>(null);
 
@@ -123,6 +128,7 @@ function Dashboard() {
     setPicked({ userId: auth.userId, view: next });
     if (auth.userId) saveActiveSpace(auth.userId, next);
     setCategoryFilter(null);
+    setFilters(EMPTY_FILTERS);
     setSpaceSheet(null);
   };
 
@@ -175,6 +181,21 @@ function Dashboard() {
   );
   // A trip is looked at as a whole; other views by period.
   const inPeriod = useMemo(() => (isTrip ? inView : filterByRange(inView, range)), [inView, range, isTrip]);
+  // "vs last period" — not for trips, which are looked at as a whole.
+  const previousRange = useMemo(() => getPeriodRange(period, offset - 1), [period, offset]);
+  const inPrevious = useMemo(
+    () => (isTrip ? [] : filterByRange(inView, previousRange)),
+    [inView, previousRange, isTrip]
+  );
+  const comparedWith = previousLabel(period, offset, previousRange.label);
+  const insightLines = useMemo(
+    () => describeComparison(comparePeriods(inPeriod, inPrevious), comparedWith),
+    [inPeriod, inPrevious, comparedWith]
+  );
+  const summaryInput = useMemo(
+    () => buildSummaryInput(inPeriod, inPrevious, range, comparedWith),
+    [inPeriod, inPrevious, range, comparedWith]
+  );
   const spaceBreakdown = useMemo(() => (isAll ? getSpaceBreakdown(inPeriod, spaces) : []), [isAll, inPeriod, spaces]);
   // All-time spending per space for the space list ("" = Personal).
   const spentById = useMemo(() => {
@@ -194,10 +215,12 @@ function Dashboard() {
   const totals = useMemo(() => getTotals(inPeriod), [inPeriod]);
   const breakdown = useMemo(() => getCategoryBreakdown(inPeriod, breakdownType), [inPeriod, breakdownType]);
   const trend = useMemo(() => getTrend(inPeriod, range.buckets, "expense"), [inPeriod, range]);
-  const listed = useMemo(
-    () => (categoryFilter ? inPeriod.filter((t) => t.category === categoryFilter) : inPeriod),
-    [inPeriod, categoryFilter]
-  );
+  const searching = isFiltering(filters);
+  const listed = useMemo(() => {
+    // A search looks through all dates of the current space; otherwise show this period.
+    const base = searching ? filterTransactions(inView, filters) : inPeriod;
+    return categoryFilter ? base.filter((t) => t.category === categoryFilter) : base;
+  }, [searching, inView, filters, inPeriod, categoryFilter]);
 
   // From all entries, not just this period, so habits from earlier months still help.
   const titleSuggestions = useMemo(() => buildTitleSuggestions(transactions), [transactions]);
@@ -332,6 +355,8 @@ function Dashboard() {
         onClearFilter={() => setCategoryFilter(null)}
         onSelect={setSheet}
         detail={detail}
+        filters={filters}
+        onFiltersChange={setFilters}
       />
 
       <Button
@@ -377,6 +402,22 @@ function Dashboard() {
         onSendLink={handleSendLink}
         onGoogle={handleGoogle}
         onSignOut={handleSignOut}
+        onOpenInsights={() => setSheet("insights")}
+      />
+      <InsightsDrawer
+        open={sheet === "insights"}
+        onOpenChange={(o) => !o && closeSheet()}
+        scope={
+          isTrip
+            ? (activeSpace?.name ?? "")
+            : `${(isAll ? ALL_VIEW : (activeSpace ?? PERSONAL)).name} · ${range.label} vs ${comparedWith}`
+        }
+        available={!isTrip}
+        lines={insightLines}
+        summaryInput={summaryInput}
+        userId={auth.userId}
+        aiEnabled={auth.cloud}
+        getToken={auth.getToken}
       />
     </div>
   );

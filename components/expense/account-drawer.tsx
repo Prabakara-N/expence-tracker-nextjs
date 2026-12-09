@@ -1,6 +1,6 @@
 "use client";
 
-import { Loader2, LogOut, Mail, MailCheck } from "lucide-react";
+import { ChartNoAxesCombined, ChevronRight, Loader2, LogOut, Mail, MailCheck } from "lucide-react";
 import { useState } from "react";
 import SocialLinks from "@/components/expense/social-links";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -139,9 +139,10 @@ interface Props extends EmailProps {
   onOpenChange: (open: boolean) => void;
   auth: AuthState;
   onSignOut: () => void;
+  onOpenInsights: () => void;
 }
 
-export function AccountDrawer({ open, onOpenChange, auth, onSendLink, onGoogle, onSignOut }: Props) {
+export function AccountDrawer({ open, onOpenChange, auth, onSendLink, onGoogle, onSignOut, onOpenInsights }: Props) {
   const guest = auth.isAnonymous || !auth.email;
   let body: React.ReactNode;
 
@@ -207,6 +208,20 @@ export function AccountDrawer({ open, onOpenChange, auth, onSendLink, onGoogle, 
         </DrawerHeader>
         <div className="flex flex-col gap-4 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
           {body}
+          <button
+            type="button"
+            onClick={onOpenInsights}
+            className="flex items-center gap-3 rounded-2xl border p-3.5 text-left transition-colors active:bg-muted"
+          >
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary">
+              <ChartNoAxesCombined className="size-5" />
+            </span>
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span className="font-semibold">Insights</span>
+              <span className="text-xs text-muted-foreground">Compare with last period · AI summary</span>
+            </span>
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
+          </button>
           <SocialLinks />
         </div>
       </DrawerContent>

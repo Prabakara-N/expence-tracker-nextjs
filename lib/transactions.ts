@@ -1,5 +1,6 @@
 import { guessCategory, isValidCategory } from "./categories";
 import { CACHE_PREFIX, MAX_AMOUNT, MAX_TITLE_LENGTH } from "./constants";
+import { clearSummaryCache } from "./ai-summary";
 import { clearSpacesCache } from "./spaces";
 import { readJSON, removeKey, writeJSON } from "./storage";
 import type { OutboxOp, Transaction, TransactionInput } from "./types";
@@ -79,4 +80,5 @@ export const saveUserCache = (userId: string, transactions: Transaction[], outbo
 export const clearUserCache = (userId: string) => {
   removeKey(cacheKey(userId));
   clearSpacesCache(userId);
+  clearSummaryCache(userId);
 };

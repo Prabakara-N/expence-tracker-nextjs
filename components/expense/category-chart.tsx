@@ -1,5 +1,7 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import { useState } from "react";
 import { Cell, Label, Pie, PieChart } from "recharts";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -11,6 +13,9 @@ import { cn } from "@/lib/utils";
 
 /** Whole numbers read faster; tiny slices still show they exist. */
 const formatPercent = (p: number): string => (p > 0 && p < 1 ? "<1%" : `${Math.round(p)}%`);
+
+/** Categories shown before "View all"; the list is sorted biggest first. */
+const VISIBLE_COUNT = 4;
 
 interface Props {
   type: TxType;
@@ -27,6 +32,12 @@ export function CategoryChart({ type, items, selected, onTypeChange, onSelect }:
     items.map((c) => [c.id, { label: c.label, color: c.color }])
   ) satisfies ChartConfig;
   const toggle = (id: string) => onSelect(selected === id ? null : id);
+  const [expanded, setExpanded] = useState(false);
+  const hidden = items.length - VISIBLE_COUNT;
+  // A category picked on the chart stays in the list even when collapsed.
+  const shown = expanded
+    ? items
+    : items.filter((c, i) => i < VISIBLE_COUNT || c.id === selected);
 
   return (
     <Card className="gap-3">
@@ -105,7 +116,7 @@ export function CategoryChart({ type, items, selected, onTypeChange, onSelect }:
             </ChartContainer>
 
             <ul className="mt-2 space-y-0.5">
-              {items.map((c) => (
+              {shown.map((c) => (
                 <li key={c.id}>
                   <button
                     type="button"
@@ -149,6 +160,17 @@ export function CategoryChart({ type, items, selected, onTypeChange, onSelect }:
                 </li>
               ))}
             </ul>
+            {hidden > 0 && (
+              <button
+                type="button"
+                onClick={() => setExpanded(!expanded)}
+                aria-expanded={expanded}
+                className="mt-1 flex w-full items-center justify-center gap-1 rounded-xl py-2 text-sm font-medium text-primary transition-colors active:bg-muted"
+              >
+                {expanded ? "Show less" : `View all (${items.length})`}
+                <ChevronDown className={cn("size-4 transition-transform", expanded && "rotate-180")} />
+              </button>
+            )}
           </>
         )}
       </CardContent>

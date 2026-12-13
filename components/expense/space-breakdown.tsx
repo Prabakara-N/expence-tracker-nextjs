@@ -1,22 +1,45 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import { useId, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatMoney } from "@/lib/format";
 import type { SpaceTotal } from "@/lib/spaces";
+import { cn } from "@/lib/utils";
 
 interface Props {
   items: SpaceTotal[];
   onSelect: (id: string | null) => void;
 }
 
-/** "All spaces" view: how this period's spending splits across spaces. */
+/** "All spaces" view: how this period's spending splits across spaces. Collapsed by default. */
 export function SpaceBreakdown({ items, onSelect }: Props) {
+  const [open, setOpen] = useState(false);
+  const panelId = useId();
+  const total = items.reduce((s, x) => s + x.spent, 0);
+
   return (
-    <Card className="gap-3">
+    <Card className={cn(open ? "gap-3" : "gap-0")}>
       <CardHeader>
-        <CardTitle>By space</CardTitle>
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          aria-expanded={open}
+          aria-controls={panelId}
+          className="flex min-h-6 w-full items-center gap-2 text-left"
+        >
+          <CardTitle className="leading-none">By space</CardTitle>
+          {!open && items.length > 0 && (
+            <span className="text-xs leading-none pt-1 text-muted-foreground tabular-nums">
+              {items.length} {items.length === 1 ? "space" : "spaces"} · {formatMoney(total)}
+            </span>
+          )}
+          <ChevronDown
+            className={cn("ml-auto size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")}
+          />
+        </button>
       </CardHeader>
-      <CardContent className="px-4">
+      <CardContent id={panelId} hidden={!open} className="px-4">
         {items.length === 0 ? (
           <p className="py-4 text-center text-sm text-muted-foreground">No spending in this period.</p>
         ) : (
